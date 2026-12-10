@@ -31,6 +31,13 @@ build_prompt() {
     local reset='\[\e[0m\]'
     local branch=''
 
+    # Start on a fresh line, zsh PROMPT_SP style. Readline (bash 5.3) miscounts
+    # the multibyte separator and redraws the prompt from column 0 on the first
+    # keystroke; after output without a trailing newline (base64 -d, printf)
+    # that redraw lands on top of the output and the old prompt. COLUMNS-1
+    # spaces wrap only when the cursor is not already in column 0.
+    printf '%*s\r' "$(( ${COLUMNS:-80} - 1 ))" ''
+
     if declare -F __git_ps1 >/dev/null 2>&1; then
         branch=$(__git_ps1 '%s' 2>/dev/null)
     fi
