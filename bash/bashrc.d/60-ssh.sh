@@ -18,6 +18,10 @@
 # (read-only $HOME, e.g. OverTheWire), ssh retries once with plain ssh and uses
 # it for that host for the rest of the shell session.
 #
+# Tunnels (-D/-L/-R, also from ~/.ssh/config) and -N/-f also use plain ssh:
+# kitten ssh forces ControlMaster=auto + ControlPersist=yes, so a forward would
+# live on in a background master ("ssh: ... [mux]") after the session closes.
+#
 #   sshp  - force the plain fallback (Windows targets, read-only $HOME).
 
 if [[ "$TERM" == xterm-kitty ]]; then
@@ -31,8 +35,12 @@ if [[ "$TERM" == xterm-kitty ]]; then
 
         ssh() {
             [[ -t 0 && -t 1 ]] || { sshp "$@"; return; }
-            local host rc start=$SECONDS
-            host=$(command ssh -G "$@" 2>/dev/null | awk '$1 == "hostname" { print $2; exit }')
+            local cfg host rc start=$SECONDS
+            cfg=$(command ssh -G "$@" 2>/dev/null)
+            if grep -qE '^((dynamic|local|remote)forward |sessiontype none|forkafterauthentication yes)' <<<"$cfg"; then
+                sshp "$@"; return
+            fi
+            host=$(awk '$1 == "hostname" { print $2; exit }' <<<"$cfg")
             [[ -n "$host" && -n "${_ssh_plain_hosts[$host]}" ]] && { sshp "$@"; return; }
             kitten ssh "$@"
             rc=$?
